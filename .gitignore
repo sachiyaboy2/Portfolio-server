@@ -1,0 +1,8 @@
+node_modules/
+client/dist/
+.env
+server/.env
+*.log
+coverage/
+.npm-cache/
+.qa/
