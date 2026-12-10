@@ -122,7 +122,7 @@ test("contact validation, anti-spam, inbox notes and lead conversion", async () 
   const { agent, csrf } = await agentSession();
   const message = {
     name: "Test visitor",
-    email: "visitor@example.test",
+    whatsapp: "077 123 4567",
     company: "Example",
     service: "Website",
     message: "I would like to discuss a website for my project.",
@@ -154,6 +154,7 @@ test("contact validation, anti-spam, inbox notes and lead conversion", async () 
   );
   const stored = await Message.findOne();
   assert.equal(stored.status, "new");
+  assert.equal(stored.whatsapp, "+94771234567");
   assert.equal(
     (
       await admin
@@ -168,13 +169,13 @@ test("contact validation, anti-spam, inbox notes and lead conversion", async () 
     .set("x-csrf-token", token)
     .send({
       name: stored.name,
-      email: stored.email,
+      whatsapp: stored.whatsapp,
       status: "new",
       notes: stored.message,
     });
   assert.equal(r.status, 201);
   const pub = (await request(app).get("/api/public")).body;
-  assert.equal(JSON.stringify(pub).includes("visitor@example.test"), false);
+  assert.equal(JSON.stringify(pub).includes("+94771234567"), false);
 });
 test("testimonials require verification and consent, never expose private notes", async () => {
   const data = {
@@ -260,7 +261,7 @@ test("client projects, task relations and milestones", async () => {
     .send({
       title: "Client website",
       clientName: "Client",
-      email: "client@example.test",
+      whatsapp: "+44 7700 900123",
       status: "planning",
     });
   assert.equal(c.status, 201);
@@ -315,8 +316,7 @@ test("service and site content updates persist", async () => {
     heroTitle: "Ideas, engineered.",
     heroDescription: "Build with care.",
     about: "A developer learning and building.",
-    email: "",
-    phone: "",
+    whatsapp: "+94 77 123 4567",
     github: "",
     linkedin: "",
     availability: "Open to conversations",
@@ -362,10 +362,11 @@ test("login rejection and password rotation revoke other sessions", async () => 
 
 test("orders keep the server price, deduplicate retries and reach the private inbox", async () => {
   const { agent, csrf } = await agentSession();
-  const body = {requestId:crypto.randomUUID(),product:"dining",plan:"source",name:"Demo User",company:"Demo Diner",email:"demo@example.test",details:"",accepted:true};
+  const body = {requestId:crypto.randomUUID(),product:"dining",plan:"source",name:"Demo User",company:"Demo Diner",whatsapp:"0771234567",details:"",accepted:true};
   const post = data => agent.post("/api/shop/orders").set("x-csrf-token",csrf).send(data);
   assert.equal((await agent.get("/api/shop")).body.prices.dining,125000);
   assert.equal((await post({...body,amount:1})).status,400);
+  assert.equal((await post({...body,whatsapp:"user@example.test"})).status,400);
   const [first, retry] = await Promise.all([post(body),post(body)]);
   assert.equal(first.status,200); assert.equal(retry.body.ref,first.body.ref);
   const saved = await Message.findById(first.body.ref);
@@ -384,9 +385,14 @@ test("hosted checkout uses authenticated notifications and retains chargebacks",
   const hash = value => createHash("md5").update(value).digest("hex").toUpperCase();
   try {
     const {agent,csrf}=await agentSession();
-    const body={requestId:randomUUID(),product:"pos",plan:"source",name:"Demo User",company:"Example shop",email:"cashier@example.test",details:"",accepted:true,phone:"0770000000",address:"Test address",city:"Colombo"};
+    const body={requestId:randomUUID(),product:"pos",plan:"source",name:"Demo User",company:"Example shop",billingEmail:"cashier@example.test",details:"",accepted:true,whatsapp:"0770000000",address:"Test address",city:"Colombo"};
     const {body:response}=await agent.post("/api/shop/orders").set("x-csrf-token",csrf).send(body);
     assert.equal(response.checkout.fields.amount,"110000.00");
+    assert.equal(response.checkout.fields.phone,"+94770000000");
+    assert.equal(response.checkout.fields.email, body.billingEmail);
+    const invoice = await agent.post("/api/shop/orders").set("x-csrf-token",csrf).send({...body, requestId:randomUUID(), billingEmail:undefined, address:undefined, city:undefined});
+    assert.equal(invoice.body.payment,"awaiting invoice");
+    assert.equal(invoice.body.checkout,undefined);
     assert.equal(response.checkout.url,"https://sandbox.payhere.lk/pay/checkout");
     const payload={merchant_id:"test-store",order_id:response.ref,payhere_amount:"110000.00",payhere_currency:"LKR",status_code:"2"};
     const notify=data=>request(app).post("/api/shop/notify").type("form").send(data);
@@ -431,7 +437,7 @@ test("admin edits control the shop, checkout and historical orders",async()=>{
   await Project.updateOne({_id:home._id},{$set:{title:"Different name",slug:"renamed-hotel"}});
   assert.equal((await publicShop()).coverUrl,"/api/media/"+newPhoto);
   assert.equal(shop.page.heading,"Our software");assert.equal(shop.products[0].title,"Kitchen Studio");assert.equal(shop.prices[item.id],144000);
-  const order={requestId:crypto.randomUUID(),product:item.id,plan:"source",name:"Customer",company:"Restaurant",email:"buyer@example.test",details:"",accepted:true,expectedAmount:144000};
+  const order={requestId:crypto.randomUUID(),product:item.id,plan:"source",name:"Customer",company:"Restaurant",whatsapp:"+94771234567",details:"",accepted:true,expectedAmount:144000};
   const buy=b=>guest.agent.post("/api/shop/orders").set("x-csrf-token",guest.csrf).send(b);
   assert.equal((await buy({...order,expectedAmount:125000})).status,409);
   const receipt=await buy(order);assert.equal(receipt.status,200);

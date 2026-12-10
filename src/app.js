@@ -212,7 +212,7 @@ export function createApp({
         .select("name role quote")
         .lean(),
       Settings.findOne({ key: "site" })
-        .select("-key -__v -createdAt -updatedAt")
+        .select("-email -phone -key -__v -createdAt -updatedAt")
         .lean(),
     ]);
     const catalog=await readCatalog();

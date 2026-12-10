@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { Message } from "./models.js";
+import { whatsappNumber } from "./validation.js";
 
 import { readCatalog, catalogId, shopProductsWithCovers } from "./catalog.js";
 const plans = {
@@ -19,11 +20,11 @@ const orderSchema = z
     expectedAmount: z.number().int().positive().optional(),
     plan: z.enum(Object.keys(plans)),
     name: z.string().trim().min(2).max(100),
-    email: z.email().max(200),
+    whatsapp: whatsappNumber,
     company: z.string().trim().min(1).max(150),
     details: z.string().trim().max(1800),
     accepted: z.literal(true),
-    phone: z.string().trim().max(32).default(""),
+    billingEmail: z.email().max(254).optional(),
     address: z.string().trim().max(180).default(""),
     city: z.string().trim().max(100).default(""),
   })
@@ -161,15 +162,17 @@ export function mountShop(app, origin) {
             error:
               "The price has changed. Refresh the projects page and review the new price.",
           });
-      const g = b.plan === "source" ? gateway() : null;
-      if (g && (!/^\+?[\d ()-]{7,32}$/.test(b.phone) || !b.address || !b.city))
+      const g = b.plan === "source" && b.billingEmail ? gateway() : null;
+      if (b.billingEmail && !g)
+        return res.status(409).json({ error: "Card checkout is unavailable. Choose the WhatsApp invoice option." });
+      if (g && (!b.address || !b.city))
         return res
           .status(400)
           .json({ error: "Please complete your billing details." });
       const amount = b.plan === "source" ? price : null;
       const data = {
         name: b.name,
-        email: b.email,
+        whatsapp: b.whatsapp,
         company: b.company,
         service: title + " · " + plans[b.plan],
         message: [
@@ -207,7 +210,9 @@ export function mountShop(app, origin) {
       }
       if (
         row.service !== data.service ||
-        row.email !== b.email ||
+        row.whatsapp !== b.whatsapp ||
+        row.name !== b.name ||
+        row.order.mode !== data.order.mode ||
         row.company !== b.company ||
         row.message !== data.message
       )
@@ -235,8 +240,8 @@ export function mountShop(app, origin) {
             currency: "LKR",
             first_name: first,
             last_name: last.join(" ") || first,
-            email: b.email,
-            phone: b.phone,
+            email: b.billingEmail,
+            phone: b.whatsapp,
             address: b.address,
             city: b.city,
             country: "Sri Lanka",

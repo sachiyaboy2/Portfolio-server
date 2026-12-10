@@ -14,7 +14,12 @@ const url = text(1000).refine(
       })()),
   "Use a valid https:// URL",
 );
-const email = z.union([z.literal(""), z.string().trim().email().max(254)]);
+export const whatsappNumber = z.string().trim().max(32)
+  .regex(/^[+\d\s()-]+$/, "Enter a WhatsApp number with country code or a Sri Lankan number starting with 0.")
+  .transform(value => value.replace(/[\s()-]/g, ""))
+  .transform(value => /^0[1-9]\d{8}$/.test(value) ? "+94" + value.slice(1) : value.replace(/^00/, "+").replace(/^(?=[1-9])/, "+"))
+  .pipe(z.string().regex(/^\+[1-9]\d{7,14}$/, "Use a country code, for example +94 77 123 4567."));
+const optionalWhatsapp = z.union([z.literal(""), whatsappNumber]).default("");
 const status = z.enum(["draft", "published", "archived"]).default("draft");
 const order = z.number().int().min(0).max(10000).default(0);
 export const id = z.string().regex(/^[a-f\d]{24}$/i);
@@ -47,7 +52,7 @@ export const schemas = {
   leads: z
     .object({
       name: required(),
-      email,
+      whatsapp: optionalWhatsapp,
       company: text(200).default(""),
       service: text(200).default(""),
       status: z
@@ -60,7 +65,7 @@ export const schemas = {
     .object({
       title: required(),
       clientName: required(),
-      email,
+      whatsapp: optionalWhatsapp,
       description: text().default(""),
       status: z
         .enum(["planning", "active", "on-hold", "completed"])
@@ -104,8 +109,7 @@ export const schemas = {
       heroTitle: required(160),
       heroDescription: required(600),
       about: required(3000),
-      email,
-      phone: text(50),
+      whatsapp: optionalWhatsapp,
       github: url,
       linkedin: url,
       availability: required(100),
@@ -115,7 +119,7 @@ export const schemas = {
 export const contactSchema = z
   .object({
     name: required(100),
-    email: z.string().trim().email().max(254),
+    whatsapp: whatsappNumber,
     company: text(200).default(""),
     service: text(200).default(""),
     message: required(5000).min(20),

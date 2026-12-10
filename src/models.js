@@ -57,6 +57,7 @@ export const Message = model(
     {
       name: String,
       email: String,
+      whatsapp: String,
       company: String,
       service: String,
         message: String,
@@ -78,6 +79,7 @@ export const Lead = model(
     {
       name: String,
       email: String,
+      whatsapp: String,
       company: String,
       service: String,
       status: String,
@@ -93,6 +95,7 @@ export const Client = model(
       title: String,
       clientName: String,
       email: String,
+      whatsapp: String,
       description: String,
       status: String,
       dueDate: String,
@@ -144,6 +147,7 @@ export const Settings = model(
       heroDescription: String,
       about: String,
       email: String,
+      whatsapp: String,
       phone: String,
       github: String,
       linkedin: String,

@@ -98,8 +98,7 @@ try {
           "Thoughtful websites and practical software. Built with curiosity, crafted with purpose.",
         about:
           "I’m J.M. Sachintha Nirwan, a full-stack developer and the person behind VEXA Studio. I work with the MERN stack to turn ideas into useful web experiences. Alongside my studies at a private campus, I’m building my skills through hands-on projects and continued learning. My approach is simple: understand the problem, agree on an honest scope, and build with care.",
-        email: "",
-        phone: "",
+        whatsapp: "",
         github: "",
         linkedin: "",
         availability: "Open to project conversations",
