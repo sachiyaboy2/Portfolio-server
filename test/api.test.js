@@ -359,3 +359,90 @@ test("login rejection and password rotation revoke other sessions", async () => 
   assert.equal((await other.agent.get("/api/admin/overview")).status, 401);
   assert.equal((await admin.get("/api/admin/overview")).status, 401);
 });
+
+test("orders keep the server price, deduplicate retries and reach the private inbox", async () => {
+  const { agent, csrf } = await agentSession();
+  const body = {requestId:crypto.randomUUID(),product:"dining",plan:"source",name:"Demo User",company:"Demo Diner",email:"demo@example.test",details:"",accepted:true};
+  const post = data => agent.post("/api/shop/orders").set("x-csrf-token",csrf).send(data);
+  assert.equal((await agent.get("/api/shop")).body.prices.dining,125000);
+  assert.equal((await post({...body,amount:1})).status,400);
+  const [first, retry] = await Promise.all([post(body),post(body)]);
+  assert.equal(first.status,200); assert.equal(retry.body.ref,first.body.ref);
+  const saved = await Message.findById(first.body.ref);
+  assert.equal(saved.order.amount,125000); assert.equal(saved.order.payment,"awaiting invoice");
+  assert.equal(await Message.countDocuments({purchaseKey:body.requestId}),1);
+  assert.equal((await agent.get("/api/shop/receipt/"+body.requestId)).body.ref,saved.id);
+  for (const plan of ["launch","agency","exclusive"]) {
+    const q=await post({...body,requestId:crypto.randomUUID(),plan,details:"Contact us about deployment"});
+    assert.equal(q.body.payment,"quote requested");
+  }
+});
+test("hosted checkout uses authenticated notifications and retains chargebacks", async () => {
+  const {createHash,randomUUID}=await import("node:crypto");
+  const old = [process.env.PAYHERE_MODE,process.env.PAYHERE_MERCHANT_ID,process.env.PAYHERE_SECRET];
+  Object.assign(process.env,{PAYHERE_MODE:"sandbox",PAYHERE_MERCHANT_ID:"test-store",PAYHERE_SECRET:randomUUID()});
+  const hash = value => createHash("md5").update(value).digest("hex").toUpperCase();
+  try {
+    const {agent,csrf}=await agentSession();
+    const body={requestId:randomUUID(),product:"pos",plan:"source",name:"Demo User",company:"Example shop",email:"cashier@example.test",details:"",accepted:true,phone:"0770000000",address:"Test address",city:"Colombo"};
+    const {body:response}=await agent.post("/api/shop/orders").set("x-csrf-token",csrf).send(body);
+    assert.equal(response.checkout.fields.amount,"110000.00");
+    assert.equal(response.checkout.url,"https://sandbox.payhere.lk/pay/checkout");
+    const payload={merchant_id:"test-store",order_id:response.ref,payhere_amount:"110000.00",payhere_currency:"LKR",status_code:"2"};
+    const notify=data=>request(app).post("/api/shop/notify").type("form").send(data);
+    assert.equal((await notify({...payload,md5sig:"0".repeat(32)})).status,403);
+    const signed=code=>({...payload,status_code:code,md5sig:hash("test-store"+response.ref+"110000.00LKR"+code+hash(process.env.PAYHERE_SECRET))});
+    assert.equal((await notify(signed("2"))).status,200);
+    assert.equal((await Message.findById(response.ref)).order.payment,"paid");
+    await notify(signed("-3")); await notify(signed("2"));
+    assert.equal((await Message.findById(response.ref)).order.payment,"charged back");
+  } finally {
+    ["PAYHERE_MODE","PAYHERE_MERCHANT_ID","PAYHERE_SECRET"].forEach((k,i)=>{if(old[i]===undefined)delete process.env[k];else process.env[k]=old[i];});
+  }
+});
+
+test("admin edits control the shop, checkout and historical orders",async()=>{
+  const guest=await agentSession();
+  assert.equal((await guest.agent.get("/api/admin/catalog")).status,401);
+  const session=await agentSession();
+  const login=await session.agent.post("/api/auth/login").set("x-csrf-token",session.csrf).send({email:"catalog@example.test",password:"not-a-password"});
+  assert.equal(login.status,401);
+  const account=await User.create({email:"shopeditor@example.test",passwordHash:await hashPassword("unique-editor-password")});
+  const signed=await session.agent.post("/api/auth/login").set("x-csrf-token",session.csrf).send({email:account.email,password:"unique-editor-password"});
+  assert.equal(signed.status,200);
+  const current=(await session.agent.get("/api/admin/catalog")).body;
+  const save=d=>session.agent.put("/api/admin/catalog").set("x-csrf-token",signed.body.csrf).send(d);
+  const photo=await sharp({create:{width:6,height:5,channels:3,background:"red"}}).png().toBuffer();
+  const upload=async name=>(await session.agent.post("/api/admin/media").set("x-csrf-token",signed.body.csrf).attach("image",photo,name)).body._id;
+  const firstPhoto=await upload("first.png"),newPhoto=await upload("replacement.png"),customPhoto=await upload("shop.png");
+  const home=await Project.create({...project,title:"Hotel Dining",slug:"hotel-management",images:[firstPhoto],status:"published"});
+  const publicShop=async()=>(await guest.agent.get("/api/shop")).body.products.find(p=>p.id==="dining");
+  assert.equal((await publicShop()).coverUrl,"/api/media/"+firstPhoto);
+  await Project.updateOne({_id:home._id},{$set:{images:[newPhoto]}});
+  assert.equal((await publicShop()).coverUrl,"/api/media/"+newPhoto);
+  const item={...current.products[0],title:"Kitchen Studio",price:144000,id:"kitchen-test"};
+  current.page.heading="Our software"; item.coverMediaId=customPhoto;current.products.unshift(item);
+  const saved=await save(current); assert.equal(saved.status,200);
+  assert.equal((await save(current)).status,409);
+  const shop=(await guest.agent.get("/api/shop")).body;
+  assert.equal(shop.products[0].coverUrl,"/api/media/"+customPhoto);
+  assert.equal((await guest.agent.get("/api/media/"+customPhoto)).status,200);
+  assert.equal((await session.agent.delete("/api/admin/media/"+customPhoto).set("x-csrf-token",signed.body.csrf)).status,409);
+  await Project.updateOne({_id:home._id},{$set:{title:"Different name",slug:"renamed-hotel"}});
+  assert.equal((await publicShop()).coverUrl,"/api/media/"+newPhoto);
+  assert.equal(shop.page.heading,"Our software");assert.equal(shop.products[0].title,"Kitchen Studio");assert.equal(shop.prices[item.id],144000);
+  const order={requestId:crypto.randomUUID(),product:item.id,plan:"source",name:"Customer",company:"Restaurant",email:"buyer@example.test",details:"",accepted:true,expectedAmount:144000};
+  const buy=b=>guest.agent.post("/api/shop/orders").set("x-csrf-token",guest.csrf).send(b);
+  assert.equal((await buy({...order,expectedAmount:125000})).status,409);
+  const receipt=await buy(order);assert.equal(receipt.status,200);
+  const changed=saved.body;changed.products[0].published=false;
+  assert.equal((await save(changed)).status,200);
+  assert.ok(!(await guest.agent.get("/api/shop")).body.products.some(p=>p.id===item.id));
+  assert.equal((await guest.agent.get("/api/media/"+customPhoto)).status,404);
+  await Project.updateOne({_id:home._id},{$set:{status:"draft"}});
+  assert.equal((await publicShop()).coverUrl,"");
+  assert.equal((await guest.agent.get("/api/media/"+newPhoto)).status,404);
+  assert.equal((await buy({...order,requestId:crypto.randomUUID()})).status,404);
+  assert.equal((await buy(order)).body.ref,receipt.body.ref);
+  assert.equal((await Message.findById(receipt.body.ref)).order.amount,144000);
+});

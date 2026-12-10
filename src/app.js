@@ -1,4 +1,6 @@
+import { mountCatalogEditor, catalogMediaUsed, readCatalog, findHomeProject } from "./catalog.js";
 import express from "express";
+import { mountShop, mountCheckoutCallback } from "./shop.js";
 import session from "express-session";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -52,9 +54,10 @@ export function createApp({
           defaultSrc: ["'self'"],
           scriptSrc: ["'self'"],
           styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", "data:", "blob:"],
+          imgSrc: ["'self'", "data:", "blob:", "https:"],
           connectSrc: ["'self'"],
           fontSrc: ["'self'"],
+          formAction: ["'self'", "https://www.payhere.lk", "https://sandbox.payhere.lk"],
           objectSrc: ["'none'"],
           upgradeInsecureRequests: production ? [] : null,
         },
@@ -70,6 +73,7 @@ export function createApp({
       legacyHeaders: false,
     }),
   );
+  mountCheckoutCallback(app);
   app.use(express.json({ limit: "80kb" }));
   app.use(
     session({
@@ -106,6 +110,7 @@ export function createApp({
     req.session.userId
       ? next()
       : res.status(401).json({ error: "Please sign in" });
+  mountShop(app, origin);
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
   app.get("/api/auth/session", (req, res) => {
     req.session.csrf ||= randomBytes(32).toString("hex");
@@ -210,6 +215,11 @@ export function createApp({
         .select("-key -__v -createdAt -updatedAt")
         .lean(),
     ]);
+    const catalog=await readCatalog();
+    for(const product of catalog.products.filter(p=>p.published)){
+      const home=findHomeProject(product,projects);
+      if(home && !home.shopProductId)home.shopProductId=product.id;
+    }
     res.json({ projects, services, testimonials, settings });
   });
   app.post(
@@ -239,6 +249,7 @@ export function createApp({
     },
   );
   app.use("/api/admin", authenticated);
+  mountCatalogEditor(app);
   app.get("/api/admin/overview", async (_req, res) => {
     const counts = await Promise.all(
       Object.entries(models).map(async ([name, Model]) => [
@@ -309,7 +320,7 @@ export function createApp({
   );
   app.delete("/api/admin/media/:id", async (req, res) => {
     id.parse(req.params.id);
-    if (await Project.exists({ images: req.params.id }))
+    if (await Project.exists({ images: req.params.id }) || await catalogMediaUsed(req.params.id))
       return res
         .status(409)
         .json({ error: "Remove this image from its projects first." });
@@ -320,7 +331,7 @@ export function createApp({
     id.parse(req.params.id);
     if (
       !req.session.userId &&
-      !(await Project.exists({ status: "published", images: req.params.id }))
+      !(await Project.exists({ status: "published", images: req.params.id })) && !(await catalogMediaUsed(req.params.id,true))
     )
       return res.status(404).end();
     const media = await Media.findById(req.params.id);

@@ -1,0 +1,165 @@
+{
+  "revision": 0,
+  "page": {
+    "heading": "The project",
+    "accent": "collection.",
+    "intro": "Explore six studio builds. Try a workflow, buy the source or launch one under your own brand.",
+    "all": "All projects",
+    "demo": "View demo",
+    "buy": "Get this project",
+    "licence": "Source licence",
+    "back": "Portfolio",
+    "sourceTitle": "Buy source code",
+    "sourceDescription": "Run and edit the project for one business.",
+    "launchTitle": "Launch my business",
+    "launchDescription": "Get a quote for branding, deployment and hosting.",
+    "agencyTitle": "Discuss licensing",
+    "agencyDescription": "Request agency resale or exclusive product rights."
+  },
+  "products": [
+    {
+      "id": "dining",
+      "title": "Hotel Dining",
+      "category": "Hospitality",
+      "color": "#ffb393",
+      "glyph": "Dining",
+      "heading": "Table service",
+      "items": [
+        "Terrace · Table 04",
+        "Garden · Table 08",
+        "Lounge · Table 12"
+      ],
+      "action": "Reserve table",
+      "done": "Table reserved",
+      "description": "Connect table reservations, kitchen tickets, stock and billing in one restaurant workspace.",
+      "aliases": [
+        "hotel-management",
+        "hotel-dining"
+      ],
+      "price": 125000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    },
+    {
+      "id": "naricraft",
+      "title": "NariCraft",
+      "category": "Commerce",
+      "color": "#f3bbdf",
+      "glyph": "Dress",
+      "heading": "Custom garment",
+      "items": [
+        "Saree jacket",
+        "Evening frock",
+        "Crop top"
+      ],
+      "action": "Save design",
+      "done": "Design saved",
+      "description": "An image-led fashion storefront with custom garment orders and saved measurement profiles.",
+      "aliases": [
+        "naricraft",
+        "nari-craft"
+      ],
+      "price": 85000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    },
+    {
+      "id": "zavlea",
+      "title": "Zavlea LMS",
+      "category": "Education",
+      "color": "#c0adff",
+      "glyph": "Book",
+      "heading": "Learning room",
+      "items": [
+        "Design foundations",
+        "Working with colour",
+        "Building a layout"
+      ],
+      "action": "Complete lesson",
+      "done": "Lesson complete",
+      "description": "A bilingual learning platform with academy branding, enrolment and role-specific portals.",
+      "aliases": [
+        "zavlea",
+        "saas-lms",
+        "zavlea-lms"
+      ],
+      "price": 185000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    },
+    {
+      "id": "pos",
+      "title": "Retail POS",
+      "category": "Commerce",
+      "color": "#9cebd8",
+      "glyph": "Scan",
+      "heading": "Checkout counter",
+      "items": [
+        "Tea · 100 g",
+        "Arabica · 250 g",
+        "Cocoa · 500 g"
+      ],
+      "action": "Add to bill",
+      "done": "Added to bill",
+      "description": "Barcode checkout, measured quantities and receipts for a busy retail counter.",
+      "aliases": [
+        "pos",
+        "retail-pos"
+      ],
+      "price": 110000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    },
+    {
+      "id": "jobelza",
+      "title": "Jobelza",
+      "category": "Recruitment",
+      "color": "#9ccffa",
+      "glyph": "Briefcase",
+      "heading": "Open roles",
+      "items": [
+        "Frontend developer",
+        "Product designer",
+        "Operations lead"
+      ],
+      "action": "Save vacancy",
+      "done": "Vacancy saved",
+      "description": "A recruitment portal linking job seekers, hiring teams and administrators.",
+      "aliases": [
+        "jobelza"
+      ],
+      "price": 95000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    },
+    {
+      "id": "vexa",
+      "title": "Vexa Studio",
+      "category": "Portfolio",
+      "color": "#c9ef99",
+      "glyph": "Layers",
+      "heading": "Portfolio editor",
+      "items": [
+        "Selected work",
+        "Studio services",
+        "About the studio"
+      ],
+      "action": "Feature section",
+      "done": "Section featured",
+      "description": "A creative developer portfolio with a 3D workspace and a private content dashboard.",
+      "aliases": [
+        "vexa-studio",
+        "vexa"
+      ],
+      "price": 35000,
+      "published": true,
+      "coverUrl": "",
+      "demoUrl": ""
+    }
+  ]
+}

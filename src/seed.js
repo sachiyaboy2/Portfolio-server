@@ -32,8 +32,8 @@ try {
     ["Jobelza", "Web application"],
     ["Hotel Management", "Business software"],
     ["POS", "Business software"],
-    ["Tuition Management", "Education"],
-    ["Daily Loan Management", "Business software"],
+    ["Zavlea LMS", "Education"],
+    ["Vexa Studio", "Portfolio"],
     ["NariCraft", "Web application"],
   ];
   for (const [order, [title, category]] of projects.entries()) {

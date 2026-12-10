@@ -59,7 +59,9 @@ export const Message = model(
       email: String,
       company: String,
       service: String,
-      message: String,
+        message: String,
+        purchaseKey: {type:String, unique:true, sparse:true},
+        order: {type: new Schema({product:String, plan:String, amount:Number, mode:String, payment:String}, {_id:false}), default:undefined},
       status: {
         type: String,
         enum: ["new", "read", "replied", "closed"],
